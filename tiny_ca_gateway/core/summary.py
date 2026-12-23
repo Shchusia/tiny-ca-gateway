@@ -2,6 +2,8 @@ from enum import StrEnum
 
 
 class RoutesSummary(StrEnum):
+    SSH_CA_PUBLIC_KEY = "Download the SSH CA public key (no auth)"
+    SSH_SIGN = "Sign an SSH public key (authorized by the application)"
     DOWNLOAD = "Download certificate artefact (pem / key / csr)"
     DOWNLOAD_STREAM = "Stream certificate artefact"
     CHAIN = "Full PEM certificate chain [leaf, ca]"

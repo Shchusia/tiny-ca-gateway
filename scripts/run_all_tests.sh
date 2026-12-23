@@ -37,20 +37,22 @@ if [ "$COVERAGE" = 1 ]; then
 fi
 
 AUDIT_KEY="$LOG_DIR/audit.key"
-$RUN python - "$AUDIT_KEY" <<'PY'
+export SSH_CA_KEY="$LOG_DIR/ssh_ca.key"
+$RUN python - "$AUDIT_KEY" "$SSH_CA_KEY" <<'PY'
 import sys
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-key = ec.generate_private_key(ec.SECP256R1())
-with open(sys.argv[1], "wb") as fh:
-    fh.write(
-        key.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
+for path in sys.argv[1:]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    with open(path, "wb") as fh:
+        fh.write(
+            key.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
         )
-    )
 PY
 
 verify_audit() {
@@ -133,6 +135,12 @@ run_backend() {
   wait "$pid" 2>/dev/null
   sleep 1
 }
+
+if (cd "$ROOT" && $PY -m unittest discover -s tests); then
+  echo "PASS unit tests" >> "$SUMMARY"
+else
+  echo "FAIL unit tests" >> "$SUMMARY"
+fi
 
 EX="$ROOT/examples"
 

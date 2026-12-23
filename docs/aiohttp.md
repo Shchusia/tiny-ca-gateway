@@ -156,7 +156,38 @@ Set `API_TOKEN`. Protected endpoints require:
 Authorization: Bearer <your-token>
 ```
 
-`GET /api/v1/ca/cert` and `GET /api/v1/ca/crl` are always public.
+`GET /api/v1/ca/cert`, `/crl` and `/ssh/ca.pub` are always public.
+
+---
+
+## SSH certificates
+
+`POST /ssh/sign` signs a user's SSH public key once your code has decided which
+server accounts they may use.  Set `SSH_CA_KEY` and pass an authorizer:
+
+```python
+from aiohttp import web
+from tiny_ca_gateway.core.ssh import SSHGrant
+
+async def authorize_ssh(request: web.Request) -> SSHGrant | None:
+    user = request.get("user")              # set by your auth middleware
+    if user is None:
+        raise web.HTTPUnauthorized()
+    if not user.server_accounts:
+        return None                         # → 403
+    return SSHGrant(principals=user.server_accounts, key_id=user.email)
+
+manager = AiohttpCAManager(
+    common_name="My Root CA",
+    ssh_authorizer=authorize_ssh,
+)
+```
+
+Middlewares of the parent application also run for the CA sub-application.
+
+`API_TOKEN` is not checked here: the authorizer is the only protection.  Without
+it, or without `SSH_CA_KEY`, the endpoint answers 503.  Server setup, client
+commands and the full reference are in [ssh.md](ssh.md).
 
 ---
 

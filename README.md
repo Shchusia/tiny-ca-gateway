@@ -15,8 +15,9 @@
 
 ## Features
 
-- **23 REST endpoints** — issue, revoke, renew, rotate, verify, download certificates and more
-- **tiny-ca 1.0** — ECDSA P-384 keys by default (RSA, P-256 and Ed25519 on request), name-constrained intermediate CAs, intermediate CAs for keys held in an HSM, certificate policies and a signed audit log
+- **25 REST endpoints** — issue, revoke, renew, rotate, verify, download certificates and more
+- **SSH certificates** — sign users' SSH keys for the accounts your own authorization code allows
+- **tiny-ca 2.0** — ECDSA P-384 keys by default (RSA, P-256 and Ed25519 on request), name-constrained intermediate CAs, intermediate CAs for keys held in an HSM, certificate policies and a signed audit log
 - **4 framework adapters** — drop into an existing app without rewriting anything
 - **Shared core** — identical behaviour across all frameworks; integration tests run against all of them
 - **Bearer token auth** — optional, zero-config when `CA_API_TOKEN` is empty
@@ -38,7 +39,7 @@
 
 ## Quick install
 
-Requires Python 3.12 or higher (tested on 3.12 – 3.15) and tiny-ca 1.0.
+Requires Python 3.12 or higher (tested on 3.12 – 3.15) and tiny-ca 2.0.
 
 Install only what you need:
 
@@ -144,6 +145,7 @@ environment or a `.env` file in the working directory).
 | `CPS_URI` | — | Certification Practice Statement URI (requires `CERTIFICATE_POLICIES`) |
 | `CRL_DISTRIBUTION_POINTS` | `[]` | JSON list of CRL URLs written into issued certificates |
 | `CA_ISSUERS_URLS` / `OCSP_URLS` | `[]` | JSON lists for the Authority Information Access extension |
+| `SSH_CA_KEY` | — | Unencrypted private key (PEM or OpenSSH) that signs SSH certificates; use a dedicated key, not `CA_KEY` |
 | `AUDIT_LOG_PATH` | — | Enables the hash-chained audit log (JSON Lines) of every CA operation |
 | `AUDIT_LOG_KEY` | — | Unencrypted PEM private key that signs each audit entry |
 | `AUDIT_LOG_ACTOR` | OS user name | Actor recorded in audit entries |
@@ -162,12 +164,14 @@ print(AuditLog.verify("audit.jsonl", public_key), "entries verified")
 
 ## API reference
 
-All adapters expose the same 23 endpoints under the configured prefix:
+All adapters expose the same 25 endpoints under the configured prefix:
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/cert` | ✗ | Download CA public certificate |
 | `GET` | `/crl` | ✗ | Download CRL (DER or `?pem=true`) |
+| `GET` | `/ssh/ca.pub` | ✗ | SSH CA public key for `TrustedUserCAKeys` |
+| `POST` | `/ssh/sign` | your `ssh_authorizer` | Sign an SSH public key |
 | `GET` | `/` | ✓ | List certificates |
 | `GET` | `/expiring` | ✓ | Certificates expiring soon |
 | `POST` | `/root` | ✓ | Bootstrap / replace root CA |
@@ -197,6 +201,32 @@ re-using the common name of an existing intermediate CA without
 `"is_overwrite": true` return **409 Conflict**; a name outside an
 intermediate's `name_constraints` returns **422**.
 
+### SSH certificates
+
+`/ssh/sign` does **not** accept `API_TOKEN`.  Your application identifies the
+user and decides which server accounts they may use:
+
+```python
+from datetime import timedelta
+from tiny_ca_gateway.core.ssh import SSHGrant
+
+async def authorize_ssh(request):          # the framework's request object
+    user = await my_login(request)         # your session, SSO, JWT, ...
+    if user is None:
+        return None                        # → 403
+    return SSHGrant(principals=user.server_accounts, key_id=user.email,
+                    ttl=timedelta(hours=8))
+
+FastAPILifespanManager(common_name="My CA", ssh_authorizer=authorize_ssh)
+```
+
+`FlaskCAManager`, `AiohttpCAManager` and `DjangoCALifespanManager` take the
+same argument.  Pass it the first time the manager is created: it is a
+singleton.  Without an authorizer or `SSH_CA_KEY` signing answers **503**.
+
+Server setup, client commands, status codes, revocation and CA key replacement:
+**[docs/ssh.md](docs/ssh.md)**.
+
 ### Name-constrained intermediate CA
 
 ```bash
@@ -222,7 +252,10 @@ curl -X POST http://localhost:8000/api/v1/ca/intermediate/certify \
 ## Running the integration tests
 
 ```bash
-# Start any backend first, then:
+# Unit tests:
+python -m unittest discover -s tests
+
+# Start any backend first (with SSH_CA_KEY set), then:
 python tests/ca_integration_test.py --base-url http://localhost:8000
 
 # Start every backend in every server mode (9 runs), test it and verify its

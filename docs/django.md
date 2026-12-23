@@ -175,7 +175,43 @@ Authorization: Bearer <your-token>
 
 The auth layer uses Django Ninja's `HttpBearer`. When `API_TOKEN` is empty, the `__call__` bypass allows all requests through without any header requirement — no need to configure anything for local development.
 
-`GET /api/v1/ca/cert` and `GET /api/v1/ca/crl` are always public (`auth=None`).
+`GET /api/v1/ca/cert`, `/crl` and `/ssh/ca.pub` are always public (`auth=None`).
+
+---
+
+## SSH certificates
+
+`POST /ssh/sign` signs a user's SSH public key once your code has decided which
+server accounts they may use.  Set `SSH_CA_KEY` and pass an authorizer:
+
+```python
+# myapp/ssh.py
+from tiny_ca_gateway.core.ssh import SSHGrant
+
+async def authorize_ssh(request) -> SSHGrant | None:
+    user = await request.auser()            # needs AuthenticationMiddleware
+    if not user.is_authenticated or not user.is_active:
+        return None                         # → 403
+    return SSHGrant(principals=[user.get_username()], key_id=user.email)
+```
+
+```python
+# myapp/apps.py, inside ready()  (and in asgi.py if you use the ASGI lifespan)
+from myapp.ssh import authorize_ssh
+
+manager = DjangoCALifespanManager(
+    common_name="My Root CA",
+    ssh_authorizer=authorize_ssh,
+)
+```
+
+The authorizer runs in an async view: use `auser()` and the async ORM methods.
+Plain `request.user` raises `SynchronousOnlyOperation`.  If you create the
+manager in both places, pass `ssh_authorizer` in both.
+
+`API_TOKEN` is not checked here: the authorizer is the only protection.  Without
+it, or without `SSH_CA_KEY`, the endpoint answers 503.  Server setup, client
+commands and the full reference are in [ssh.md](ssh.md).
 
 ---
 
