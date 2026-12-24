@@ -62,7 +62,10 @@ from tiny_ca_gateway.core.operations import (
 from tiny_ca_gateway.core.schemas import (
     CertifyIntermediateCARequest,
     CRLVerifyResponse,
+    SSHSignRequest,
+    SSHSignResponse,
 )
+from tiny_ca_gateway.core.ssh import SSHError
 from tiny_ca_gateway.core.summary import RoutesSummary
 from tiny_ca_gateway.django.lifespan.manager import DjangoCALifespanManager
 from tiny_ca_gateway.models import API_SETTINGS
@@ -606,3 +609,32 @@ async def download_artefact(
         content_type="application/x-pem-file",
         headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
     )
+
+
+# ===========================================================================
+# OpenSSH
+# ===========================================================================
+
+
+@ca_router.get(
+    Routes.SSH_CA_PUBLIC_KEY, summary=RoutesSummary.SSH_CA_PUBLIC_KEY, auth=None
+)
+async def ssh_ca_public_key(request: HttpRequest) -> HttpResponse:
+    try:
+        line = DjangoCALifespanManager().ssh_ca_public_key()
+    except SSHError as exc:
+        raise HttpError(exc.status, str(exc)) from exc
+    return HttpResponse(line, content_type="text/plain")
+
+
+@ca_router.post(
+    Routes.SSH_SIGN,
+    summary=RoutesSummary.SSH_SIGN,
+    response=SSHSignResponse,
+    auth=None,
+)
+async def ssh_sign(request: HttpRequest, payload: SSHSignRequest) -> SSHSignResponse:
+    try:
+        return await DjangoCALifespanManager().sign_ssh_key(request, payload.public_key)
+    except SSHError as exc:
+        raise HttpError(exc.status, str(exc)) from exc

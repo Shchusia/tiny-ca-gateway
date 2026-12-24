@@ -49,7 +49,8 @@ from tiny_ca_gateway.core.operations import (
     error_status,
     issue_intermediate,
 )
-from tiny_ca_gateway.core.schemas import CertifyIntermediateCARequest
+from tiny_ca_gateway.core.schemas import CertifyIntermediateCARequest, SSHSignRequest
+from tiny_ca_gateway.core.ssh import SSHError
 from tiny_ca_gateway.flask.lifespan.manager import FlaskCAManager
 from tiny_ca_gateway.models import API_SETTINGS
 
@@ -640,3 +641,30 @@ async def download_artifact(uuid_certificate: str) -> Response | tuple[Response,
         mimetype="application/x-pem-file",
         headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
     )
+
+
+# ===========================================================================
+# OpenSSH
+# ===========================================================================
+
+
+@ca_bp.get(Routes.SSH_CA_PUBLIC_KEY)
+def ssh_ca_public_key() -> Response | tuple[Response, int]:
+    try:
+        return Response(FlaskCAManager().ssh_ca_public_key(), mimetype="text/plain")
+    except SSHError as exc:
+        return jsonify(detail=str(exc)), exc.status
+
+
+@ca_bp.post(Routes.SSH_SIGN)
+@_async
+async def ssh_sign() -> Response | tuple[Response, int]:
+    try:
+        payload = SSHSignRequest.model_validate(request.get_json())
+    except Exception as exc:
+        return jsonify(detail=str(exc)), 422
+    try:
+        signed = await FlaskCAManager().sign_ssh_key(request, payload.public_key)
+    except SSHError as exc:
+        return jsonify(detail=str(exc)), exc.status
+    return jsonify(signed.model_dump(mode="json"))

@@ -15,6 +15,7 @@ import json
 import logging
 
 from flask import Flask, Response, jsonify
+from examples.ssh_authorizer import authorize_ssh
 from tiny_ca_gateway.flask.api.v1.ca_blueprint import ca_bp
 from tiny_ca_gateway.flask.lifespan.manager import FlaskCAManager
 from tiny_ca_gateway.openapi import SWAGGER_UI_HTML, build_openapi_schema
@@ -29,7 +30,10 @@ def create_app() -> Flask:
     app = Flask(__name__)
 
     FlaskCAManager(
-        logger=LOGGER, common_name="Flask Root CA", organization="ACME Corp"
+        logger=LOGGER,
+        common_name="Flask Root CA",
+        organization="ACME Corp",
+        ssh_authorizer=authorize_ssh,
     ).init_sync()
 
     app.register_blueprint(ca_bp, url_prefix="/api/v1/ca")

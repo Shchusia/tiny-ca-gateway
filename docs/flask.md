@@ -35,7 +35,7 @@ def create_app() -> Flask:
         organization="ACME Corp",
     ).init_sync()
 
-    # Mount all 22 CA endpoints at /api/v1/ca/...
+    # Mount all 25 CA endpoints at /api/v1/ca/...
     app.register_blueprint(ca_bp, url_prefix="/api/v1/ca")
 
     return app
@@ -123,7 +123,37 @@ Set `API_TOKEN` to a non-empty value. Protected endpoints require:
 Authorization: Bearer <your-token>
 ```
 
-`GET /api/v1/ca/cert` and `GET /api/v1/ca/crl` are always public.
+`GET /api/v1/ca/cert`, `/crl` and `/ssh/ca.pub` are always public.
+
+---
+
+## SSH certificates
+
+`POST /ssh/sign` signs a user's SSH public key once your code has decided which
+server accounts they may use.  Set `SSH_CA_KEY` and pass an authorizer:
+
+```python
+from flask import abort
+from flask_login import current_user        # or your own session handling
+from tiny_ca_gateway.core.ssh import SSHGrant
+
+def authorize_ssh(request) -> SSHGrant | None:
+    if not current_user.is_authenticated:
+        abort(401)
+    if not current_user.server_accounts:
+        return None                         # → 403
+    return SSHGrant(
+        principals=current_user.server_accounts, key_id=current_user.email
+    )
+
+FlaskCAManager(common_name="My CA", ssh_authorizer=authorize_ssh).init_sync()
+```
+
+It runs inside the request context, so `session`, `g` and `current_user` work.
+
+`API_TOKEN` is not checked here: the authorizer is the only protection.  Without
+it, or without `SSH_CA_KEY`, the endpoint answers 503.  Server setup, client
+commands and the full reference are in [ssh.md](ssh.md).
 
 ---
 

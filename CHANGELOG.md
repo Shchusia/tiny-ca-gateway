@@ -11,6 +11,27 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ---
 
+## [2.0.0] — 2026-12-23
+
+Requires **tiny-ca 2.0**.
+
+### Added
+
+- `POST /ssh/sign` — signs a user's SSH public key.  Access is decided by the
+  application's `ssh_authorizer`, passed to the CA manager, which returns an
+  `SSHGrant` (principals, key id, lifetime, extensions).  `API_TOKEN` gives no
+  access to it.
+- `GET /ssh/ca.pub` — SSH CA public key for `TrustedUserCAKeys`.
+- `SSH_CA_KEY` setting.  Both endpoints answer 503 until it is set.
+- SSH guide (`docs/ssh.md`) and an authorizer example for every framework.
+- Unit tests (`tests/test_ssh.py`), also run by `scripts/run_all_tests.sh`.
+
+### Upgrade notes
+
+- The `ssh_certificates` table is created on startup.
+
+---
+
 ## [1.0.0] — 2026-11-09
 
 Upgrade to **tiny-ca 1.0** and current framework releases.

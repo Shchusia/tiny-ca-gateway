@@ -55,12 +55,14 @@ class CALifespanMiddleware:
                 return
 
     async def _startup(self) -> None:
+        from examples.ssh_authorizer import authorize_ssh
         from tiny_ca_gateway.django.lifespan.manager import DjangoCALifespanManager
 
         self._manager = DjangoCALifespanManager(
             logger=LOGGER,
             common_name="Example Root CA",
             organization="ACME Corp",
+            ssh_authorizer=authorize_ssh,
         )
         await self._manager.on_startup()
         LOGGER.info("✓ CA initialised and ready.")

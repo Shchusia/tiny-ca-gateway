@@ -18,6 +18,10 @@ class Routes(StrEnum):
     # Issuance
     ISSUE = "/issue"
 
+    # OpenSSH
+    SSH_CA_PUBLIC_KEY = "/ssh/ca.pub"
+    SSH_SIGN = "/ssh/sign"
+
     # File downloads
     DOWNLOAD = "/{uuid_certificate}"
     DOWNLOAD_STREAM = "/stream/{uuid_certificate}"
