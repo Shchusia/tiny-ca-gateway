@@ -1132,11 +1132,59 @@ def run_all(s: Suite):
         else:
             assert False, f"No OpenAPI schema at {candidates}"
         paths = list(schema["paths"])
-        assert any(p.endswith("/intermediate/certify") for p in paths), paths
+        for route in ("/intermediate/certify", "/ssh/sign", "/ssh/ca.pub"):
+            assert any(p.endswith(route) for p in paths), (route, paths)
         text = json.dumps(schema)
         assert "#/$defs/" not in text, "OpenAPI schema has unresolvable $defs refs"
 
-    s.run("GET /openapi.json → lists /intermediate/certify", t_openapi_lists_new_routes)
+    s.run("GET /openapi.json → lists new routes", t_openapi_lists_new_routes)
+
+    # ── SSH (the server needs SSH_CA_KEY and the demo authorizer) ────────────
+    print("\n━━━━ SSH ━━━━")
+
+    user_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIX/dPSnHS4oA7mmYYMpRfgXrnVwBKrRDjxQcpxM5Cgk"
+    alice = Client(c.base, c.prefix, "demo-alice-token", c.timeout, c.verbose)
+    anonymous = Client(c.base, c.prefix, "", c.timeout, c.verbose)
+
+    def t_ssh_ca_public():
+        code, raw = anonymous.get_raw("/ssh/ca.pub")
+        s.ok(code, 200, raw)
+        assert raw.startswith((b"ssh-", b"ecdsa-")) and raw.endswith(b"\n"), raw
+
+    s.run("GET /ssh/ca.pub without token → OpenSSH public key", t_ssh_ca_public)
+
+    def t_ssh_sign():
+        code, body = alice.post("/ssh/sign", {"public_key": user_key})
+        s.ok(code, 200, body)
+        assert body["certificate"].startswith("ssh-ed25519-cert-v01@openssh.com ")
+        assert body["principals"] == ["alice"], body
+        assert body["key_id"] == "alice", body
+        assert isinstance(body["serial_number"], str), body
+        s.is_datetime(body["not_valid_after"], "not_valid_after")
+
+    s.run("POST /ssh/sign → certificate for the granted principal", t_ssh_sign)
+
+    def t_ssh_sign_denied():
+        # The CA admin token is not an SSH identity.
+        for client in (anonymous, c):
+            code, body = client.post("/ssh/sign", {"public_key": user_key})
+            s.ok(code, 403, body)
+
+    s.run("POST /ssh/sign with no or the API token → 403", t_ssh_sign_denied)
+
+    def t_ssh_sign_principals_not_requestable():
+        code, body = alice.post(
+            "/ssh/sign", {"public_key": user_key, "principals": ["root"]}
+        )
+        s.ok(code, 422, body)
+
+    s.run("POST /ssh/sign with principals → 422", t_ssh_sign_principals_not_requestable)
+
+    def t_ssh_sign_bad_key():
+        code, body = alice.post("/ssh/sign", {"public_key": "nonsense"})
+        s.ok(code, 422, body)
+
+    s.run("POST /ssh/sign with a bad key → 422", t_ssh_sign_bad_key)
 
 
 # ---------------------------------------------------------------------------

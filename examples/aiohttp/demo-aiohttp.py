@@ -16,6 +16,7 @@ import json
 import logging
 
 from aiohttp import web
+from examples.ssh_authorizer import authorize_ssh
 from tiny_ca_gateway.aiohttp.api.v1.ca_routes import routes
 from tiny_ca_gateway.aiohttp.lifespan.manager import AiohttpCAManager
 from tiny_ca_gateway.openapi import SWAGGER_UI_HTML, build_openapi_schema
@@ -33,7 +34,10 @@ LOGGER = logging.getLogger("aiohttp-ca")
 
 async def ca_lifespan(app: web.Application):
     manager = AiohttpCAManager(
-        logger=LOGGER, common_name="aiohttp Root CA", organization="ACME Corp"
+        logger=LOGGER,
+        common_name="aiohttp Root CA",
+        organization="ACME Corp",
+        ssh_authorizer=authorize_ssh,
     )
     await manager.on_startup()
     LOGGER.info("✓ CA ready.")

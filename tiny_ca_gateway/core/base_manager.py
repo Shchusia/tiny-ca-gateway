@@ -9,14 +9,21 @@ Each framework inherits and adds only its own specifics:
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+import inspect
 import logging
 from pathlib import Path
 import shutil
+from typing import Any
 
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 from tiny_ca import AuditLog, CAConfig, CAFileLoader, CertificateFactory
+from tiny_ca.exc import InvalidSSHKeyError
 from tiny_ca.managers.async_lifecycle_manager import AsyncCertLifecycleManager
+from tiny_ca.ssh import ssh_public_key
 
+from tiny_ca_gateway.core.schemas import SSHSignResponse
+from tiny_ca_gateway.core.ssh import SSHAuthorizer, SSHError, load_ssh_ca_key
 from tiny_ca_gateway.db import LocalDBHandler
 from tiny_ca_gateway.models import API_SETTINGS
 from tiny_ca_gateway.utils.singleton import SingletonMeta
@@ -48,6 +55,7 @@ class BaseCAManager(metaclass=SingletonMeta):
         logger: logging.Logger | None = None,
         common_name: str = "Root CA",
         organization: str = "Organization",
+        ssh_authorizer: SSHAuthorizer | None = None,
     ) -> None:
         self._logger = logger or logging.getLogger(self._logger_name)
         self._common_name = common_name
@@ -57,6 +65,12 @@ class BaseCAManager(metaclass=SingletonMeta):
             logger=self._logger,
         )
         self._audit_log = self._make_audit_log()
+        self._ssh_authorizer = ssh_authorizer
+        self._ssh_ca_key = (
+            load_ssh_ca_key(API_SETTINGS.ssh_ca_key)
+            if API_SETTINGS.ssh_ca_key
+            else None
+        )
 
     # ------------------------------------------------------------------
     # Properties
@@ -164,6 +178,49 @@ class BaseCAManager(metaclass=SingletonMeta):
 
     async def rebuild_manager(self) -> None:
         await self._rebuild_manager()
+
+    # ------------------------------------------------------------------
+    # OpenSSH
+    # ------------------------------------------------------------------
+
+    def ssh_ca_public_key(self) -> str:
+        """SSH CA public key as a line for ``TrustedUserCAKeys``."""
+        if self._ssh_ca_key is None:
+            raise SSHError(503, "SSH signing is not configured.")
+        return ssh_public_key(self._ssh_ca_key) + "\n"
+
+    async def sign_ssh_key(self, request: Any, public_key: str) -> SSHSignResponse:
+        """
+        Sign *public_key* with the rights the authorizer grants to *request*.
+
+        Raises ``SSHError`` 503 when signing is not configured, 403 when the
+        authorizer refuses and 422 for an unacceptable public key.
+        """
+        if self._ssh_authorizer is None or self._ssh_ca_key is None:
+            raise SSHError(503, "SSH signing is not configured.")
+        grant = self._ssh_authorizer(request)
+        if inspect.isawaitable(grant):
+            grant = await grant
+        if grant is None:
+            raise SSHError(403, "Not allowed to obtain an SSH certificate.")
+        try:
+            cert = await self._manager.issue_ssh_certificate(
+                self._ssh_ca_key,
+                public_key,
+                principals=grant.principals,
+                key_id=grant.key_id,
+                ttl=grant.ttl,
+                extensions=grant.extensions,
+            )
+        except InvalidSSHKeyError as exc:
+            raise SSHError(422, exc.message) from exc
+        return SSHSignResponse(
+            certificate=cert.public_bytes().decode(),
+            serial_number=str(cert.serial),
+            key_id=grant.key_id,
+            principals=list(grant.principals),
+            not_valid_after=datetime.fromtimestamp(cert.valid_before, UTC),
+        )
 
     # ------------------------------------------------------------------
     # Sync bootstrap (Flask / Django WSGI)

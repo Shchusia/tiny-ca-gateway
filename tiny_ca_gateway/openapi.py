@@ -33,6 +33,8 @@ def build_openapi_schema(
         RevokeRequest,
         RevokeResponse,
         RotateResponse,
+        SSHSignRequest,
+        SSHSignResponse,
         StatusResponse,
         VerifyRequest,
         VerifyResponse,
@@ -63,6 +65,8 @@ def build_openapi_schema(
         ExportP12Request,
         RevokeRequest,
         RenewRequest,
+        SSHSignRequest,
+        SSHSignResponse,
     ]
 
     # One shared definitions table, so nested models (NameConstraintsConfig,
@@ -137,6 +141,30 @@ def build_openapi_schema(
                     }
                 ],
                 "responses": resp_raw("CRL file"),
+            }
+        },
+        # ------------------------------------------------------------------
+        # OpenSSH
+        # ------------------------------------------------------------------
+        "/api/v1/ca/ssh/ca.pub": {
+            "get": {
+                "tags": ["SSH"],
+                "summary": "Download the SSH CA public key",
+                "responses": {
+                    "200": {
+                        "description": "OpenSSH public key",
+                        "content": {"text/plain": {"schema": {"type": "string"}}},
+                    }
+                },
+            }
+        },
+        "/api/v1/ca/ssh/sign": {
+            "post": {
+                "tags": ["SSH"],
+                "summary": "Sign an SSH public key",
+                "description": "Authorized by the application's ssh_authorizer.",
+                **body("SSHSignRequest"),
+                "responses": resp("SSHSignResponse"),
             }
         },
         # ------------------------------------------------------------------

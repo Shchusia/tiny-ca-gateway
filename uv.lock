@@ -926,11 +926,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.9"
+version = "4.7.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a3/1d/d730c664fcb4f1d264a722722a3134cf0881854f73c1fd58abf87572f232/filelock-4.2.9.tar.gz", hash = "sha256:96530b7c538d4ea08493ab067247aab7948c54d8cd622cce711c97cccc5d9896", size = 663116, upload-time = "2026-11-04T18:37:10.014Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/31/6a97257d2f6c287adae314ac5cdaf20fd89d700497daacbb16b9fa415b73/filelock-4.7.0.tar.gz", hash = "sha256:e8bd243a446fc6d5b72beaf66ea9c8fe861b9c9282cd22866c41e9899182c076", size = 776112, upload-time = "2026-12-18T23:46:05.467Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/00/05/76184fe08339723d643ab47887a8e4de8f2921ca4e008617ab7490af7857/filelock-4.2.9-py3-none-any.whl", hash = "sha256:a379c50a729e5b68c8519a4d26489f755d9769960a236ecd838190e2a78db2e9", size = 164734, upload-time = "2026-11-04T18:37:08.273Z" },
+    { url = "https://files.pythonhosted.org/packages/98/67/9a25620cfe8714d1cbc824dfa137726f51c3f96907d03481d59dc4b9a826/filelock-4.7.0-py3-none-any.whl", hash = "sha256:4683ff145006a0a568ae9ebcacedab5b7c36974ff1852beb8d24eb543b68769b", size = 250968, upload-time = "2026-12-18T23:46:03.958Z" },
 ]
 
 [[package]]
@@ -2473,16 +2473,16 @@ wheels = [
 
 [[package]]
 name = "tiny-ca"
-version = "1.0.0"
+version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
     { name = "pydantic", extra = ["email"] },
     { name = "sqlalchemy", extra = ["asyncio"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/52/8e/edc66c208fd08d1f8d76d94a8177b1332170394aa1d0fed258142c0f7a2c/tiny_ca-1.0.0.tar.gz", hash = "sha256:e741df0410c373d7319a0b884ae20aea448f619b99c29fa99efc29d3ccf76642", size = 185696, upload-time = "2026-11-09T18:10:48.038Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/af/6b0c4fea4432e2aab1d2ffb07803070355aeb8e8f23d4b5cc3ded50e8e4f/tiny_ca-2.0.0.tar.gz", hash = "sha256:a20364f370f856c510fb79e2b82b0cac979a6a652c23f8392221aef6a2b43be8", size = 198198, upload-time = "2026-12-23T16:14:17.985Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fa/22/f2749ca5f7dc4540d9a70a154c6c0d5e115efb7ee890cce3c066291332ae/tiny_ca-1.0.0-py3-none-any.whl", hash = "sha256:c9a40a11562d58e3722514ece958b41dcce5d1913fa7a2da9192a98521c8297c", size = 114504, upload-time = "2026-11-09T18:10:45.889Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/a6/3864b595eaaab5b210a56d8e55221dc8fdb52195301d59455c5481b0240b/tiny_ca-2.0.0-py3-none-any.whl", hash = "sha256:6f86245da7a3639dd37a11df38edfe7ce1d447ff3be0a82ac183a219d481c6f7", size = 120225, upload-time = "2026-12-23T16:14:16.488Z" },
 ]
 
 [package.optional-dependencies]
@@ -2492,7 +2492,7 @@ async = [
 
 [[package]]
 name = "tiny-ca-gateway"
-version = "1.0.0"
+version = "2.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
@@ -2562,7 +2562,7 @@ requires-dist = [
     { name = "gunicorn", specifier = ">=26.2.0" },
     { name = "pydantic", specifier = ">=2.14.3" },
     { name = "pydantic-settings", specifier = ">=2.16.2" },
-    { name = "tiny-ca", extras = ["async"], specifier = ">=1.0.0" },
+    { name = "tiny-ca", extras = ["async"], specifier = ">=2.0.0" },
     { name = "tiny-ca-gateway", extras = ["fastapi", "django", "flask", "aiohttp"], marker = "extra == 'all'" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'fastapi'", specifier = ">=0.54.0" },
 ]

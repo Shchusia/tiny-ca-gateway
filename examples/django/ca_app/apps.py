@@ -21,6 +21,7 @@ class CAAppConfig(AppConfig):
         ready() is synchronous, so we run an async init via asyncio.run().
         This is safe: ready() is guaranteed to be called before the first request.
         """
+        from examples.ssh_authorizer import authorize_ssh
         from tiny_ca_gateway.django.lifespan.manager import DjangoCALifespanManager
 
         # If the asynchronous loop is already running (uvicorn), skip it.
@@ -40,6 +41,7 @@ class CAAppConfig(AppConfig):
             logger=LOGGER,
             common_name="Example Root CA",
             organization="ACME Corp",
+            ssh_authorizer=authorize_ssh,
         )
 
         try:

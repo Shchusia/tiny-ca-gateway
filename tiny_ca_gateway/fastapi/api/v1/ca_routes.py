@@ -8,9 +8,9 @@ import uuid as _uuid_module
 import aiofiles
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from fastapi import Path as FPath
-from starlette.responses import FileResponse, StreamingResponse
+from starlette.responses import FileResponse, PlainTextResponse, StreamingResponse
 from tiny_ca.exc import CertificateRevokedError
 from tiny_ca.models.certificate import CAConfig, CertificateDetails
 
@@ -53,7 +53,10 @@ from tiny_ca_gateway.core.schemas import (
     ArtifactType,
     CertifyIntermediateCARequest,
     CRLVerifyResponse,
+    SSHSignRequest,
+    SSHSignResponse,
 )
+from tiny_ca_gateway.core.ssh import SSHError
 from tiny_ca_gateway.core.summary import RoutesSummary
 from tiny_ca_gateway.fastapi.api.v1.utils import (
     load_pem_cert,
@@ -593,3 +596,32 @@ async def download_artefact(
     if path is None:
         raise HTTPException(404, "Artefact not found")
     return FileResponse(path, media_type="application/x-pem-file", filename=path.name)
+
+
+# ===========================================================================
+# OpenSSH
+# ===========================================================================
+
+
+@router.get(
+    Routes.SSH_CA_PUBLIC_KEY,
+    summary=RoutesSummary.SSH_CA_PUBLIC_KEY,
+    response_class=PlainTextResponse,
+)
+async def ssh_ca_public_key() -> PlainTextResponse:
+    try:
+        return PlainTextResponse(FastAPILifespanManager().ssh_ca_public_key())
+    except SSHError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+@router.post(
+    Routes.SSH_SIGN, summary=RoutesSummary.SSH_SIGN, response_model=SSHSignResponse
+)
+async def ssh_sign(
+    request: Request, payload: SSHSignRequest = Body()
+) -> SSHSignResponse:
+    try:
+        return await FastAPILifespanManager().sign_ssh_key(request, payload.public_key)
+    except SSHError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc

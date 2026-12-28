@@ -4,7 +4,7 @@ import datetime
 from typing import Literal
 
 from cryptography import x509 as _x509
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from tiny_ca import KeyAlgorithm, NameConstraintsConfig
 from tiny_ca.const import DEFAULT_KEY_ALGORITHM
 
@@ -115,6 +115,16 @@ class RotateResponse(BaseModel):
     not_valid_after: datetime.datetime
 
 
+class SSHSignResponse(BaseModel):
+    certificate: str = Field(description="Save as id_*-cert.pub next to the key.")
+    serial_number: str = Field(
+        description="Decimal string: 64-bit values do not fit a JSON number."
+    )
+    key_id: str
+    principals: list[str]
+    not_valid_after: datetime.datetime
+
+
 # ---------------------------------------------------------------------------
 # Request schemas
 # ---------------------------------------------------------------------------
@@ -212,3 +222,11 @@ class RevokeRequest(BaseModel):
 
 class RenewRequest(BaseModel):
     days_valid: int = Field(default=365, ge=1, le=36500)
+
+
+class SSHSignRequest(BaseModel):
+    # Principals and lifetime come from the authorizer; asking for them is an
+    # error rather than being silently ignored.
+    model_config = ConfigDict(extra="forbid")
+
+    public_key: str = Field(description="OpenSSH public key line.", max_length=16384)

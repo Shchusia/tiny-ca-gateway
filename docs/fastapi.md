@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
-# Mount all 22 CA endpoints under /api/v1/ca/...
+# Mount all 25 CA endpoints under /api/v1/ca/...
 app.include_router(ca_router, prefix="/api/v1")
 ```
 
@@ -98,7 +98,39 @@ Set `API_TOKEN` to a non-empty value. All protected endpoints will require:
 Authorization: Bearer <your-token>
 ```
 
-The `/cert` and `/crl` endpoints are always public (no token required).
+The `/cert`, `/crl` and `/ssh/ca.pub` endpoints are always public (no token required).
+
+---
+
+## SSH certificates
+
+`POST /ssh/sign` signs a user's SSH public key once your code has decided which
+server accounts they may use.  Set `SSH_CA_KEY` and pass an authorizer:
+
+```python
+from fastapi import HTTPException, Request
+from tiny_ca_gateway.core.ssh import SSHGrant
+
+async def authorize_ssh(request: Request) -> SSHGrant | None:
+    user = await user_from_token(request.headers.get("Authorization"))  # yours
+    if user is None:
+        raise HTTPException(401, "Log in first")
+    if not user.server_accounts:
+        return None                                                     # → 403
+    return SSHGrant(principals=user.server_accounts, key_id=user.email)
+
+manager = FastAPILifespanManager(
+    common_name="My Root CA",
+    ssh_authorizer=authorize_ssh,
+)
+```
+
+The authorizer is called directly, so `Depends()` does not work in its
+signature; call your dependency functions yourself.
+
+`API_TOKEN` is not checked here: the authorizer is the only protection.  Without
+it, or without `SSH_CA_KEY`, the endpoint answers 503.  Server setup, client
+commands and the full reference are in [ssh.md](ssh.md).
 
 ---
 

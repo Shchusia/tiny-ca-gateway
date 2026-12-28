@@ -81,6 +81,13 @@ class ApiSettings(BaseSettings):
     audit_log_actor: str | None = None
 
     # ------------------------------------------------------------------
+    # OpenSSH
+    # ------------------------------------------------------------------
+    # Unencrypted private key (PEM or OpenSSH) that signs SSH certificates.
+    # Use a dedicated key, not CA_KEY.  SSH endpoints answer 503 when unset.
+    ssh_ca_key: str | None = None
+
+    # ------------------------------------------------------------------
     # Misc
     # ------------------------------------------------------------------
     datetime_fmt: str = "%Y-%m-%d %H:%M:%S"

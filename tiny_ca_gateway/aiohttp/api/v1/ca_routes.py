@@ -41,7 +41,8 @@ from tiny_ca_gateway.core.operations import (
     error_status,
     issue_intermediate,
 )
-from tiny_ca_gateway.core.schemas import CertifyIntermediateCARequest
+from tiny_ca_gateway.core.schemas import CertifyIntermediateCARequest, SSHSignRequest
+from tiny_ca_gateway.core.ssh import SSHError
 from tiny_ca_gateway.models import API_SETTINGS
 
 routes = web.RouteTableDef()
@@ -573,3 +574,26 @@ async def download_artifact(request: web.Request) -> web.Response:
         content_type="application/x-pem-file",
         headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
     )
+
+
+# ===========================================================================
+# OpenSSH
+# ===========================================================================
+
+
+@routes.get(Routes.SSH_CA_PUBLIC_KEY)
+async def ssh_ca_public_key(request: web.Request) -> web.Response:
+    try:
+        return web.Response(text=AiohttpCAManager().ssh_ca_public_key())
+    except SSHError as exc:
+        return _err(str(exc), exc.status)
+
+
+@routes.post(Routes.SSH_SIGN)
+async def ssh_sign(request: web.Request) -> web.Response:
+    payload = await _parse(request, SSHSignRequest)
+    try:
+        signed = await AiohttpCAManager().sign_ssh_key(request, payload.public_key)
+    except SSHError as exc:
+        return _err(str(exc), exc.status)
+    return _resp(signed.model_dump(mode="json"))
